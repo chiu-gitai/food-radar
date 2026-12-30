@@ -1,0 +1,56 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Food Radar</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1f5c4a">
+<style>
+:root{--bg:#f3f6f4;--card:#fff;--ink:#17231f;--mute:#5d6c66;--main:#1f5c4a;--hot:#d93a2b;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#101815;--card:#1a2521;--ink:#e8efec;--mute:#9db0a8;--main:#4fae8e;--hot:#ff7466}}
+*{box-sizing:border-box}body{margin:0 auto;max-width:560px;padding:16px 16px 96px;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+h1{margin:0 0 12px;font-size:28px;color:var(--main)}
+input,select,textarea,button{font:inherit;color:inherit;background:var(--card);border:1px solid #8886;border-radius:10px;padding:10px;width:100%}
+label{display:block;margin-top:10px;font-size:14px;color:var(--mute)}
+.row{display:flex;gap:8px}button.p{background:var(--main);color:var(--card);border:0;font-weight:700}
+li{list-style:none;background:var(--card);border-radius:12px;padding:12px;margin-top:10px;border-left:6px solid var(--hot)}
+li[data-s="已去"]{border-color:var(--main)}li[data-s="愛店"]{border-color:#e0a100}li[data-s="不推薦"]{border-color:#888}
+ul{padding:0}li small{color:var(--mute);display:block;white-space:pre-wrap}a{color:var(--main);margin-right:14px}
+#add{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));max-width:528px;margin:auto;width:auto}
+dialog{width:100%;max-width:560px;margin:auto auto 0;border:0;border-radius:18px 18px 0 0;background:var(--bg);color:var(--ink);max-height:85vh}
+dialog::backdrop{background:#0007}
+</style></head><body>
+<h1>Food Radar</h1>
+<input id="q" placeholder="搜尋店名、分類、備註">
+<div class="row" style="margin-top:8px"><select id="f"><option value="">全部狀態</option><option>想去</option><option>已去</option><option>愛店</option><option>不推薦</option></select><button id="bk">匯出備份</button></div>
+<ul id="list"></ul>
+<button id="add" class="p">新增店家</button>
+<dialog id="d"><form method="dialog" id="form">
+<label>店名<input name="name"></label><label>地址或地區<input name="addr"></label>
+<label>分類<input name="cat" placeholder="牛肉麵、咖啡、宵夜"></label>
+<label>狀態<select name="st"><option>想去</option><option>已去</option><option>愛店</option><option>不推薦</option></select></label>
+<label>必點<input name="must"></label><label>避雷<input name="avoid"></label>
+<label>備註／貼文內容<textarea name="note" rows="3"></textarea></label><label>貼文連結<input name="url"></label>
+<div class="row" style="margin-top:14px"><button value="x" formnovalidate>取消</button><button value="del" id="del">刪除</button><button value="ok" class="p">儲存</button></div>
+</form></dialog>
+<script>
+const $=s=>document.querySelector(s),K='foodradar';let data=[],cur=null;
+try{data=JSON.parse(localStorage.getItem(K))||[]}catch(e){}
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(data))}catch(e){document.body.prepend('儲存失敗，請先匯出備份')}};
+const el=(t,x)=>{const e=document.createElement(t);e.textContent=x;return e};
+function render(){const q=$('#q').value.toLowerCase(),f=$('#f').value,L=$('#list');L.textContent='';
+const rows=data.filter(s=>(!f||s.st===f)&&JSON.stringify(s).toLowerCase().includes(q));
+if(!rows.length)L.append(el('p',data.length?'沒有符合的店家':'還沒有收藏。到貼文按分享，選 Food Radar。'));
+for(const s of rows){const li=el('li','');li.dataset.s=s.st;li.append(el('b',s.name||'未命名店家'),el('small',[s.st,s.cat,s.addr].filter(Boolean).join('｜')));
+if(s.must)li.append(el('small','必點：'+s.must));if(s.avoid)li.append(el('small','避雷：'+s.avoid));
+const m=el('a','導航');m.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((s.name+' '+s.addr).trim());m.target='_blank';
+if(s.name||s.addr)li.append(m);
+if(/^https?:\/\//.test(s.url)){const a=el('a','原貼文');a.href=s.url;a.target='_blank';li.append(a)}
+const b=el('a','編輯');b.href='#';b.onclick=e=>{e.preventDefault();open(s)};li.append(b);L.append(li)}}
+function open(s,draft){cur=s;const F=$('#form');F.reset();for(const [k,v] of Object.entries(s||draft||{}))if(F.elements[k])F.elements[k].value=v;$('#del').hidden=!s;$('#d').returnValue='';$('#d').showModal()}
+let armed=false;$('#del').onclick=e=>{if(!armed){e.preventDefault();armed=true;e.target.textContent='再按一次刪除'}};
+$('#d').onclose=()=>{const r=$('#d').returnValue;if(r==='ok'){const o=Object.fromEntries(new FormData($('#form')));cur?Object.assign(cur,o):data.unshift(o)}else if(r==='del')data=data.filter(s=>s!==cur);if(r==='ok'||r==='del')save();armed=false;$('#del').textContent='刪除';render()};
+$('#add').onclick=()=>open(null);$('#q').oninput=$('#f').onchange=render;
+$('#bk').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download='food-radar-backup.json';a.click()};
+render();
+const p=new URLSearchParams(location.search),t=p.get('text')||'',ti=p.get('title')||'';
+let u=p.get('url')||(t.match(/https?:\/\/\S+/)||[''])[0];
+if(t||ti||u){open(null,{name:ti,note:t.replace(u,'').trim(),url:u});history.replaceState(null,'',location.pathname)}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
